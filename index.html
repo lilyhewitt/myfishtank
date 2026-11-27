@@ -224,6 +224,22 @@ body{background:#fff4ea !important;background-image:radial-gradient(#ffe2ec 1.2p
 .snd-row{display:flex;align-items:center;justify-content:space-between;font-size:17px;padding:5px 0;border-bottom:2px dotted #f3e2d6;}
 .snd-tg{font-family:var(--font);font-size:15px;min-width:64px;padding:3px 10px;border-radius:20px;border:2px solid var(--line);background:#f3eef5;color:var(--muted);cursor:pointer;}
 .snd-tg.on{background:var(--mint);border-color:var(--mint-d);color:#fff;}
+.lk-pv{display:flex;justify-content:center;margin:6px 0;}
+.lk-q{font-size:19px;text-align:center;color:var(--text);margin:6px 0;}
+.md-box{max-height:86vh;overflow-y:auto;}
+.md-h{display:flex;justify-content:space-between;align-items:baseline;margin:10px 2px 6px;font-size:16px;color:var(--text);}
+.md-h small{font-size:14px;color:var(--muted);}
+.md-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px;}
+.md-c{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px 4px;border:2px solid var(--line);border-radius:10px;background:#fffaf5;font-family:var(--font);color:var(--muted);cursor:pointer;opacity:.6;}
+.md-c b{font-weight:normal;font-size:15px;color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.md-c i{font-style:normal;font-size:13px;visibility:hidden;color:var(--pink);}
+.md-c.on{opacity:1;border-color:var(--pink);background:#fff0f6;}.md-c.on i{visibility:visible;}
+.md-pv{display:flex;justify-content:center;align-items:center;min-height:34px;}
+.md-bye{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:46vh;overflow-y:auto;}
+.md-r{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--text);}.md-r b{font-weight:normal;color:var(--pink);}
+.lk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.lk-c{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:2px solid var(--line);border-radius:10px;background:#f3fbfd;text-align:center;}
+.lk-c b{font-weight:normal;font-size:16px;color:var(--text);}.lk-c small{font-size:12px;color:var(--muted);line-height:1.1;}
 .cl-tg{font-family:var(--font);font-size:15px;min-width:64px;padding:3px 10px;border-radius:20px;border:2px solid var(--line);background:#f3eef5;color:var(--muted);cursor:pointer;}
 .cl-tg.on{background:var(--mint);border-color:var(--mint-d);color:#fff;}
 .cl-lbl{font-size:14px;color:var(--muted);text-align:center;margin-top:4px;}
@@ -1175,10 +1191,11 @@ const STEPS=[
 ];
 
 const TANK_SIZES=[
+  // v4.1: fewer fish so the tank never gets crowded (critters have their own 3 places, see THE LAKE)
   {id:'small', name:'Small',  capacity:5,  cost:0,    decoCap:3},
-  {id:'medium',name:'Medium', capacity:12, cost:200,  decoCap:6},
-  {id:'large', name:'Large',  capacity:22, cost:500,  decoCap:10},
-  {id:'mega',  name:'Mega',   capacity:35, cost:1200, decoCap:15},
+  {id:'medium',name:'Medium', capacity:6,  cost:200,  decoCap:6},
+  {id:'large', name:'Large',  capacity:8,  cost:500,  decoCap:10},
+  {id:'mega',  name:'Mega',   capacity:10, cost:1200, decoCap:15},
 ];
 function getDecoCap(){return TANK_SIZES[S.tankSize||0].decoCap;}
 
@@ -1318,7 +1335,7 @@ function lineCol(rgb, mode, fb) {
   let [h, s, l] = rgb2hsl(rgb.slice(0, 3));
   if (s < 0.12 && fb) { const f = rgb2hsl(fb.slice(0, 3)); if (f[1] >= 0.12) [h, s, l] = f; }   // whites/greys borrow the creature's main colour
   if (s < 0.12) { h = 238; s = 0.24; }
-  if (mode === 'self') return hsl2rgb([hueToward(h, 285, 20), Math.min(1, s * 1.1 + 0.2), Math.max(0.17, Math.min(0.31, l * 0.42))]);
+  if (mode === 'self') return hsl2rgb([hueToward(h, 285, 16), Math.min(1, s * 1.05 + 0.16), Math.max(0.28, Math.min(0.48, l * 0.62))]);   // v4.1: softer, lighter line
   return hsl2rgb([hueToward(h, 285, 12), Math.min(1, s * 1.05 + 0.14), Math.max(0.32, Math.min(0.47, l * 0.62))]);
 }
 const LUM = c => c ? c[0] * .3 + c[1] * .59 + c[2] * .11 : 1e9;
@@ -3232,6 +3249,25 @@ function _fishGen(id,o){
   return ART.gen(sp,Object.assign({style:'tama',line:'self'},o));
 }
 // kind: 'f' adult fish · 'b' baby fish · 'c' critter
+// v4.1: the blush is mixed with the colour of the cheek under it (coral on orange, soft pink on white, mauve on blue).
+// Its pixels keep alpha 254 so shiny recolouring can find them again.
+function blushMix(b){return[Math.round(b[0]*0.3+255*0.7),Math.round(b[1]*0.3+118*0.7),Math.round(b[2]*0.3+148*0.7)];}
+function softBlush(d){
+  if(!d||!d.px)return d;const px=d.px,isB=p=>p&&p[0]===255&&p[1]===140&&p[2]===170;const L=[];
+  for(let y=0;y<d.h;y++)for(let x=0;x<d.w;x++){
+    if(!isB(px[y][x]))continue;const cnt=new Map();
+    for(const[dx,dy]of[[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]){const q=(px[y+dy]||[])[x+dx];if(!q||isB(q))continue;
+      if(q[0]*.3+q[1]*.59+q[2]*.11<95)continue;const k=q[0]+','+q[1]+','+q[2];cnt.set(k,(cnt.get(k)||0)+1);}
+    let best=null,n=0;cnt.forEach((v,k)=>{if(v>n){n=v;best=k;}});
+    L.push([x,y,best?best.split(',').map(Number):[255,214,200]]);
+  }
+  const add=[];const same=(q,b)=>q&&q[0]===b[0]&&q[1]===b[1]&&q[2]===b[2];
+  L.forEach(([x,y,b])=>{for(const dx of[1,-1]){const q=px[y][x+dx];if(same(q,b)&&!L.some(([u,v])=>u===x+dx&&v===y)&&!add.some(([u,v])=>u===x+dx&&v===y)){
+      // only if the pixel beyond is body too (so the cheek never touches an outline or an eye)
+      const r=px[y][x+2*dx],up=(px[y-1]||[])[x+dx],dn=(px[y+1]||[])[x+dx];if(same(r,b)&&up&&dn&&(up[0]*.3+up[1]*.59+up[2]*.11)>95){add.push([x+dx,y,b]);break;}}}});
+  L.concat(add).forEach(([x,y,b])=>{px[y][x]=[...blushMix(b),254];});
+  return d;
+}
 function artData(kind,id,frame,expr,force){
   frame=frame||0;expr=expr||'normal';
   const k=kind+':'+id+':'+frame+':'+expr;let d=_artData.get(k);if(d)return d;
@@ -3241,7 +3277,7 @@ function artData(kind,id,frame,expr,force){
     if(kind==='c')d=(ART.CRITTERS[id]||ART.CRITTERS.shrimp)({phase,expr});
     else d=_fishGen(id,{phase,expr,baby:kind==='b'});
   }catch(e){console.warn('art',k,e);d={w:1,h:1,px:[[null]]};}
-  _artData.set(k,d);return d;
+  softBlush(d);_artData.set(k,d);return d;
 }
 const _artCanvas=new Map();
 function artCanvas(data,key,sc){
@@ -3555,7 +3591,7 @@ function renderHUD(){
   setHud('h-temp',getWaterTemp()+'°C','');
   const m=tankMood();
   setHud('h-mood',S.fish.length?m+'%':'—',S.fish.length?(m>=75?'good':m>=45?'warn':'bad'):'');
-  setHud('h-fish',S.fish.length+'/'+getTankCap(),S.fish.length>=getTankCap()?'warn':'');
+  setHud('h-fish',fishCount()+'/'+getTankCap(),fishRoom()?'':'warn');
   setHud('h-waste',Math.round(S.poopLevel)+'%',S.poopLevel>50?'bad':S.poopLevel>25?'warn':'');
   const fb=document.getElementById('hud-feed-btn');
   if(fb){const on=S.waterAdded&&S.fish.length;fb.style.background=on?'#38c99a':'';fb.style.color=on?'#fff':'';fb.style.borderColor=on?'#22a37a':'';fb.style.boxShadow=on?'0 2px 0 #22a37a':'';}
@@ -3674,7 +3710,7 @@ function renderShop(){
     html+='<div class="upgrade-card" style="'+(cur?'border-color:var(--green);border-width:2px;':'')+'margin-bottom:6px;">'
       +'<div class="up-icon">'+icon+'</div>'
       +'<div class="up-info">'
-      +'<div class="up-name">'+t.name+' Tank <span style="font-size:10px;color:var(--muted);">('+t.capacity+' fish \u00b7 '+t.decoCap+' decos)</span></div>'
+      +'<div class="up-name">'+t.name+' Tank <span style="font-size:10px;color:var(--muted);">('+t.capacity+' fish \u00b7 '+CRIT_CAP+' critters \u00b7 '+t.decoCap+' decos)</span></div>'
       +(cur
         ?'<div style="font-size:11px;color:var(--green);margin-top:2px;">\u2713 Current tank</div>'
         :(bought
@@ -3728,9 +3764,9 @@ function renderMarket(){
     document.getElementById('fish-g').innerHTML='<div style="font-size:13px;color:var(--muted);padding:12px">'+(S.waterAdded?'Water quality too low (60+). Add more equipment!':'Add water first.')+'</div>';
     document.getElementById('market-note').textContent='';return;
   }
-  const cap=getTankCap();const full=S.fish.length>=cap;
+  const cap=getTankCap();const full=!fishRoom();
   const nextRefresh=Math.floor(S.day/2)*2+2;
-  document.getElementById('market-note').textContent=full?'Tank full! Upgrade for more room.':'Rare fish refresh on Day '+nextRefresh+'.';
+  document.getElementById('market-note').textContent=full?(S.tankSize<TANK_SIZES.length-1?'Tank full! A bigger tank has more room — or a fish can move to the lake (🐟 Fish → 🌊).':'Tank full! To make room, a fish can move to the lake (🐟 Fish → 🌊).'):'Rare fish refresh on Day '+nextRefresh+'.';
   const rareIds=getMarketRares();
   const avail=[...FISH_DEF.filter(f=>f.rarity==='common'||f.rarity==='uncommon'),...FISH_DEF.filter(f=>rareIds.includes(f.id))];
   const grid=document.getElementById('fish-g');grid.innerHTML='';
@@ -3745,7 +3781,7 @@ function renderMarket(){
   grid.querySelectorAll('[data-fish]').forEach(btn=>{
     btn.addEventListener('click',function(){
       const id=this.dataset.fish;const cat=FISH_DEF.find(f=>f.id===id);
-      if(!cat||S.coins<cat.price||S.fish.length>=cap)return;
+      if(!cat||S.coins<cat.price||!fishRoom())return;
       coin(-cat.price);const name=NAMES[Math.floor(Math.random()*NAMES.length)];
       S.fish.push({id,name,health:100,hunger:100,joy:75,born:Date.now(),age:0,stage:'baby',diseased:false,disease:null,uid:++S.uid});newFishEgg(S.fish[S.fish.length-1]);
       S.totalFishBought=(S.totalFishBought||0)+1;addXP(5);sv();
@@ -3796,9 +3832,9 @@ function renderCreatures(){
     document.getElementById('creature-g').innerHTML='<div style="font-size:13px;color:var(--muted);padding:12px">'+(S.waterAdded?'Water quality too low (55+).':'Add water first.')+'</div>';
     document.getElementById('creature-note').textContent='';return;
   }
-  const cap=getTankCap();const full=(S.fish||[]).length>=cap;
+  const full=!critRoom();
   const rareIds=getCritterRares();
-  document.getElementById('creature-note').textContent=full?'Tank full!':'Rare critters refresh on Day '+(rareDay()+2)+'.';
+  document.getElementById('creature-note').textContent=full?'Room for '+CRIT_CAP+' critters — that\'s everyone! One can move to the lake to make room.':'Rare critters refresh on Day '+(rareDay()+2)+'.';
   const grid=document.getElementById('creature-g');grid.innerHTML='';
   CREATURES_DEF.filter(cr=>(cr.rarity!=='rare'&&cr.rarity!=='super_rare')||rareIds.includes(cr.id)).forEach(cr=>{
     const div=shopCard(fitPreview('c',cr.id,120,80,2),rarityTag(cr.rarity),
@@ -3811,7 +3847,7 @@ function renderCreatures(){
   grid.querySelectorAll('[data-creature]').forEach(btn=>{
     btn.addEventListener('click',function(){
       const id=this.dataset.creature;const cr=CREATURES_DEF.find(x=>x.id===id);
-      if(!cr||S.coins<cr.price||(S.fish||[]).length>=getTankCap())return;
+      if(!cr||S.coins<cr.price||!critRoom())return;
       coin(-cr.price);
       const name=NAMES[Math.floor(Math.random()*NAMES.length)];
       S.fish.push({id,name,health:100,hunger:100,joy:75,born:Date.now(),age:0,stage:'adult',diseased:false,disease:null,uid:++S.uid,isCreature:true});
@@ -3969,14 +4005,9 @@ function renderFishList(){
       tb.addEventListener('click',e=>{e.stopPropagation();if(S.coins<dis.cureCost){showAl('manage','Not enough coins!','warn');return;}coin(-dis.cureCost);f.diseased=false;f.disease=null;f.health=Math.min(100,f.health+25);checkWeak(f);S.totalCured=(S.totalCured||0)+1;addXP(5);sv();renderFishList();showAl('manage',f.name+' cured!','ok');checkAch();});
       btns.appendChild(tb);
     }
-    const rehomeVal=Math.max(1,Math.round((def?.price||10)*0.3));
-    const rb=document.createElement('button');rb.textContent='🏠 Rehome +'+rehomeVal;
-    rb.style.color='#c27a00';
-    rb.addEventListener('click',e=>{
-      e.stopPropagation();
-      if(!confirm('Give '+f.name+' to the pet shop for '+rehomeVal+' coins?'))return;
-      S.fish=S.fish.filter(x=>x.uid!==f.uid);coin(rehomeVal);sv();renderFishList();renderHUD();showAl('manage',f.name+' found a new home. +'+rehomeVal+' coins','ok');
-    });
+    const rb=document.createElement('button');rb.textContent='🌊 To the lake';
+    rb.style.color='#2f8aa0';
+    rb.addEventListener('click',e=>{e.stopPropagation();sayGoodbye(f);});
     btns.appendChild(rb);
     div.appendChild(btns);
     list.appendChild(div);
@@ -5616,7 +5647,7 @@ function onHour(gentle,ts){
     const groups={};S.fish.forEach(f=>{groups[f.id]=groups[f.id]||[];groups[f.id].push(f);});
     Object.keys(groups).forEach(id=>{
       const cat=FISH_DEF.find(c=>c.id===id);if(!cat||!cat.breedable||groups[id].filter(f=>f.stage==='adult'&&!f.weak).length<2||avgW()<75)return;
-      if(Math.random()<0.03&&S.fish.length<getTankCap()){const name=NAMES[Math.floor(Math.random()*NAMES.length)];S.fish.push({id,name,health:100,hunger:100,joy:80,age:0,born:ts,stage:'baby',diseased:false,disease:null,uid:++S.uid});newFishEgg(S.fish[S.fish.length-1]);S.totalBred=(S.totalBred||0)+1;showAl('global','🥚 Baby '+cat.name+' ('+name+') was born!','ok');if(!gentle)sfx('happy');addXP(10);gameEvent('breed',{id});}
+      if(Math.random()<0.03&&fishRoom()){const name=NAMES[Math.floor(Math.random()*NAMES.length)];S.fish.push({id,name,health:100,hunger:100,joy:80,age:0,born:ts,stage:'baby',diseased:false,disease:null,uid:++S.uid});newFishEgg(S.fish[S.fish.length-1]);S.totalBred=(S.totalBred||0)+1;showAl('global','🥚 Baby '+cat.name+' ('+name+') was born!','ok');if(!gentle)sfx('happy');addXP(10);gameEvent('breed',{id});}
     });
   }
   sv();if(!gentle)renderFishList();checkAch();
@@ -5739,8 +5770,9 @@ function greet(away){
 function noteAvailable(){return S.waterAdded&&S.fish.length&&S.tutDone&&S.noteDate!==todayStr();}
 // called once per opening (page load, or coming back after a while)
 function openingFlow(away){
+  if(movingDayNeeded()){openMovingDay(()=>openingFlow(away));return;}
   away=away||{ms:0};
-  const long=away.ms>=30*60000;
+  const long=away.ms>=3*3600000;// v4.1: the diary only after 3 hours away; shorter breaks just get a hello
   _quietUntil=Math.max(_quietUntil,Date.now()+5000);
   const go=()=>{
     greet(away.ms);
@@ -5753,20 +5785,20 @@ function openingFlow(away){
 
 /* ── diary of small moments ── */
 function diaryLines(away){
+  // v4.1: three lines at most — what really happened first (babies, growing up, a visitor, hunger), then one small moment
   const L=[];const night=away.nightMostly;
   (away.born||[]).forEach(b=>L.push({icon:'🥚',text:'A baby '+b.species+' hatched — say hi to '+b.name+'!',f:b.uid}));
   (away.grew||[]).forEach(n=>L.push({icon:'🎉',text:n.name+' is all grown up.',f:n.uid}));
-  const pool=S.fish.slice().sort(()=>Math.random()-0.5).slice(0,3);
-  pool.forEach(f=>{const def=getDef(f)||{};const src=night?NIGHT_MOMENTS:(MOMENTS[def.personality]||MOMENTS.peaceful);L.push({text:fill(pick(src),{n:f.name,d:tankDecoName()}),f:f.uid});});
-  if(away.plantsGrew)L.push({icon:'🌿',text:'The plants grew a little taller.'});
-  if(away.bubbles>0)L.push({icon:'🫧',text:'They saved you 🪙 '+away.bubbles+' from coin bubbles.'});
+  extraDiary(away).slice(0,1).forEach(l=>L.push(l));
   if(S.fish.some(f=>f.hunger<35))L.push({icon:'🍞',text:'They\'re a little peckish — maybe a snack?'});
-  return extraDiary(away).concat(L).slice(0,7);
+  if(L.length<3){const f=S.fish[Math.floor(Math.random()*S.fish.length)];if(f){const def=getDef(f)||{};const src=night?NIGHT_MOMENTS:(MOMENTS[def.personality]||MOMENTS.peaceful);L.push({text:fill(pick(src),{n:f.name,d:tankDecoName()}),f:f.uid});}}
+  return L.slice(0,3);
 }
 function diaryDate(){const d=new Date();const h=d.getHours();const part=isNightNow()?'🌙 night':h<12?'morning':h<18?'afternoon':'evening';return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' · '+part+' · '+weatherTag();}
 function openDiary(away,thenGreet){
   const lines=diaryLines(away);
-  const note=noteAvailable()?takeNote():null;
+  const note=null;// v4.1: the day's note floats in the tank instead
+  S.wxShown=calToday();// the weather is on the diary's date line, so no weather card today
   const bg=document.createElement('div');bg.className='modal-bg diary-bg';
   bg.innerHTML='<div class="diary"><div class="dy-tape"></div><div class="dy-date">'+diaryDate()+'</div>'
     +'<div class="dy-title">While you were away…</div><div class="dy-lines"></div>'
@@ -5779,7 +5811,7 @@ function openDiary(away,thenGreet){
     if(f)ic.appendChild(fitPreview(f.isCreature?'c':'f',f.id,36,26,1,{stage:f.stage,bottom:false,shiny:f.shiny}));else ic.textContent=l.icon||'•';
     row.appendChild(ic);const tx=document.createElement('div');tx.textContent=l.text;row.appendChild(tx);box.appendChild(row);});
   document.body.appendChild(bg);
-  const close=()=>{bg.remove();if(thenGreet)setTimeout(()=>{greet(away.ms);if(noteAvailable())setTimeout(spawnLetter,2600);surpriseAfterGreet(away);},350);};
+  const close=()=>{bg.remove();if(thenGreet)setTimeout(()=>{greet(away.ms);if(noteAvailable())setTimeout(spawnLetter,2600);},350);};// no surprise right after the diary
   bg.querySelector('#btn-welcome').addEventListener('click',close);
   bg.addEventListener('click',e=>{if(e.target===bg)close();});
 }
@@ -5981,16 +6013,19 @@ function renderAlbum(){
   if(_albTab==='cal')body=SCH[2].albumTop();
   else if(_albTab==='treasure')body=SCH[1].albumTop();
   else if(_albTab==='gifts')body=SCH[3].albumTop();
+  else if(_albTab==='lake')body=lakeHTML();
   else{
     const al=(S.album||[]).slice().reverse();const P=photos();
     body='<div class="al-h"><span>📷 Photos</span><small>'+al.length+'/'+ALBUM_MAX+'</small></div>'
       +(al.length?'<div class="al-grid">'+al.map(a=>'<button class="al-ph" data-id="'+a.id+'"><img alt="" src="'+(P[a.id]||'')+'"><span class="al-c">'+a.icon+' '+esc(a.cap)+'</span><span class="al-d">'+(a.fav?'♥ ':'')+a.d+'</span></button>').join('')+'</div>'
         :'<div class="refresh-note">Surprises are saved here by themselves. Tap 📷 on the tank to take your own photos.</div>');
   }
-  el.innerHTML='<div class="al-seg">'+ALB_TABS.map(t=>'<button data-alb="'+t[0]+'"'+(t[0]===_albTab?' class="on"':'')+'><i>'+t[1]+'</i><span>'+t[2]+'</span></button>').join('')+'</div>'+body;
+  const tabs=ALB_TABS.concat((S.lake||[]).length?[['lake','🌊','Lake']]:[]);if(_albTab==='lake'&&!(S.lake||[]).length)_albTab='photos';
+  el.innerHTML='<div class="al-seg">'+tabs.map(t=>'<button data-alb="'+t[0]+'"'+(t[0]===_albTab?' class="on"':'')+'><i>'+t[1]+'</i><span>'+t[2]+'</span></button>').join('')+'</div>'+body;
   el.querySelectorAll('[data-alb]').forEach(b=>b.addEventListener('click',()=>{_albTab=b.dataset.alb;renderAlbum();sfx('tap');}));
   el.querySelectorAll('.al-ph').forEach(b=>b.addEventListener('click',()=>openPhoto(b.dataset.id)));
   if(_albTab==='cal')SCH[2].albumWire(el);
+  if(_albTab==='lake')lakeWire(el);
 }
 function openPhoto(id){
   const a=(S.album||[]).find(x=>x.id===id);if(!a)return;
@@ -6337,7 +6372,7 @@ EVENTS[1].push(
     tap:(px,py,W,H,e)=>{
       if(e.px==null||e.paused||px<e.px-10||px>e.px+e.w+10||py<e.py-16||py>e.py+e.h+8)return false;
       e.paused=true;const ph=snapTank('A hermit crab came to visit','🦀');flashTank();
-      const room=S.fish.length<getTankCap();
+      const room=critRoom();
       const bye=()=>{e.paused=false;e.t0=Date.now()-e.k*e.dur;};
       surpriseCard({photo:ph,icon:'🦀',title:'A hermit crab is visiting!',text:room?'It looks around… it seems to like it here. Can it stay?':'It says hi! Your tank is full, so it waves and moves on.',
         buttons:room?[{id:'cr-yes',label:'♥ Let it stay',fn:()=>{const nm=pick(['Hermie','Pebble','Shelly','Taco','Biscuit']);S.fish.push({id:'crab',name:nm,health:100,hunger:80,joy:90,born:Date.now(),age:0,stage:'adult',diseased:false,disease:null,uid:++S.uid,isCreature:true,bond:5});S.totalFishBought=(S.totalFishBought||0)+1;sv();evEnd();gameEvent('creature',{id:'crab'});renderFishList();toast('🦀 '+nm+' moved in!','ok');}},{id:'cr-no',label:'Wave goodbye',fn:bye}]:[{id:'cr-ok',label:'👋 Bye bye',fn:bye}]});
@@ -6695,7 +6730,7 @@ function wishFor(f){
   const opts=[];
   if(!(S.decos||[]).some(d=>d.id===L.deco)&&(S.decos||[]).length<getDecoCap())opts.push({type:'deco',id:L.deco,w:3});
   if(!(S.plantSeeds||[]).some(p=>p.id===L.plant))opts.push({type:'plant',id:L.plant,w:2});
-  if(def.social==='schooling'&&!f.isCreature&&!S.fish.some(x=>x.id===f.id&&x.uid!==f.uid)&&S.fish.length<getTankCap())opts.push({type:'friend',id:f.id,w:2});
+  if(def.social==='schooling'&&!f.isCreature&&!S.fish.some(x=>x.id===f.id&&x.uid!==f.uid)&&fishRoom())opts.push({type:'friend',id:f.id,w:2});
   opts.push({type:'snack',w:1},{type:'play',w:1},{type:'pats',w:1});
   const o=weightedPick(opts);return{type:o.type,id:o.id,t:Date.now(),day:todayStr(),sn:f.snacks||0};
 }
@@ -7150,13 +7185,19 @@ function shinyOf(c,id){
   if(!c)return c;let s=_shinyC.get(c);if(s)return s;
   s=document.createElement('canvas');s.width=c.width;s.height=c.height;const x=s.getContext('2d');x.drawImage(c,0,0);
   const turn=SHINY_HUE[id]!=null?SHINY_HUE[id]:150;
-  try{const im=x.getImageData(0,0,s.width,s.height),d=im.data;
+  try{const im=x.getImageData(0,0,s.width,s.height),d=im.data,bl=[];
     for(let i=0;i<d.length;i+=4){
       if(!d[i+3])continue;const r=d[i],g=d[i+1],b=d[i+2];
-      if(r===255&&g===140&&b===170)continue;// keep the blush pink
+      if(d[i+3]===254){bl.push(i);continue;}// blush: redone below from the new cheek colour
       const[h,sa,l]=_rgb2hsl(r,g,b);if(sa<0.16||l<0.1||l>0.96)continue;
       const o=_hsl2rgb(h+turn,sa,l);d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];
     }
+    const W=s.width;
+    bl.forEach(i=>{const p=i>>2,px=p%W,py=(p/W)|0;const cnt=new Map();
+      for(let r=1;r<=4;r++)for(const[dx,dy]of[[0,-r],[-r,0],[r,0],[0,r]]){const X=px+dx,Y=py+dy;if(X<0||Y<0||X>=W||Y>=s.height)continue;const j=(Y*W+X)*4;
+        if(d[j+3]!==255||d[j]*.3+d[j+1]*.59+d[j+2]*.11<95)continue;const k=d[j]+','+d[j+1]+','+d[j+2];cnt.set(k,(cnt.get(k)||0)+1);}
+      let best=null,n=0;cnt.forEach((v,k)=>{if(v>n){n=v;best=k;}});
+      const m=blushMix(best?best.split(',').map(Number):[255,214,200]);d[i]=m[0];d[i+1]=m[1];d[i+2]=m[2];});
     x.putImageData(im,0,0);}catch(e){}
   _shinyC.set(c,s);return s;
 }
@@ -7428,6 +7469,122 @@ function clBoot(){
   window.addEventListener('online',()=>{if(CL.code&&_clFail)clPush();});
 }
 clBoot();
+
+/* ═══ THE LAKE (v4.1) ═══
+   A tank holds 5 / 6 / 8 / 10 fish by its size, plus up to 3 critters, so it never gets crowded.
+   A fish that leaves doesn't die: it moves to the big lake. It leaves a small parting gift, its name and
+   picture stay in 📷 Album → 🌊 Lake, and now and then it swims back by for a visit.
+   Saves from before v4.1 that have more than that get a one-time "moving day": pick who stays.        */
+const CRIT_CAP=3;
+function fishCount(){return S.fish.filter(f=>!f.isCreature).length;}
+function critCount(){return S.fish.filter(f=>f.isCreature).length;}
+function fishRoom(){return fishCount()<getTankCap();}
+function critRoom(){return critCount()<CRIT_CAP;}
+function giftOf(f){const def=getDef(f)||{};return Math.max(1,Math.round((def.price||10)*0.3));}
+const BYE=['Bye bye! I\'ll miss you!','See you around ♥','I\'ll send you a postcard!','So much room to swim… whee!','Don\'t forget me, okay?','Thank you for everything!','I\'ll come and visit!','Off on an adventure!','Say hi to everyone for me!'];
+function lakeEntry(f){return{id:f.id,name:f.name,uid:f.uid,cr:!!f.isCreature,stage:f.stage,shiny:!!f.shiny,born:f.born,left:calToday()};}
+function toLake(list){
+  S.lake=S.lake||[];let gift=0;
+  list.forEach(f=>{gift+=giftOf(f);S.lake.push(lakeEntry(f));});
+  const ids=new Set(list.map(f=>f.uid));S.fish=S.fish.filter(f=>!ids.has(f.uid));
+  if(gift)coin(gift);sv();renderFishList();renderHUD();
+  return gift;
+}
+function lakePv(e,w,h,sc){return fitPreview(e.cr?'c':'f',e.id,w,h,sc||2,{stage:e.stage,bottom:false,shiny:e.shiny});}
+// one fish, from its card in Fish
+function sayGoodbye(f){
+  const g=giftOf(f);
+  const bg=openModal('<h3>🌊 OFF TO THE LAKE?</h3><div class="lk-pv"></div>'
+    +'<div class="cl-note" style="text-align:center"><b>'+esc(f.name)+'</b> would move to the big lake, where there\'s lots of room to swim. It leaves you a little gift (🪙 '+g+'), its picture stays in 📷 Album → 🌊 Lake, and it might come back to visit.</div>'
+    +'<div class="btn-row"><button class="btn" id="lk-yes" style="flex:1">👋 Say goodbye</button><button class="btn2" id="lk-no">Stay ♥</button></div>');
+  bg.querySelector('.lk-pv').appendChild(lakePv(f,140,80,3));
+  bg.querySelector('#lk-no').addEventListener('click',()=>bg.remove());
+  bg.querySelector('#lk-yes').addEventListener('click',()=>{
+    bg.remove();const e=lakeEntry(f);const gift=toLake([f]);sfx('pet');
+    const b2=openModal('<h3>👋 BYE, '+esc(f.name).toUpperCase()+'!</h3><div class="lk-pv"></div><div class="lk-q">“'+pick(BYE)+'”</div><div class="mnote">Swam off to the big lake · 🪙 +'+gift+'</div><button class="btn" id="lk-ok">Bye bye ♥</button>');
+    b2.querySelector('.lk-pv').appendChild(lakePv(e,140,80,3));
+    b2.querySelector('#lk-ok').addEventListener('click',()=>b2.remove());
+  });
+}
+// once, for saves that have more than the new room
+function movingDayNeeded(){return S.tutDone&&S.waterAdded&&(fishCount()>getTankCap()||critCount()>CRIT_CAP);}
+function openMovingDay(then){
+  const cap=getTankCap();
+  const fish=S.fish.filter(f=>!f.isCreature),crit=S.fish.filter(f=>f.isCreature);
+  const needF=Math.min(cap,fish.length),needC=Math.min(CRIT_CAP,crit.length);
+  // start with the closest friends picked: the first fish, then the most loved, then the oldest
+  const rank=a=>a.slice().sort((x,y)=>((y.uid===1)-(x.uid===1))||((y.bond||0)-(x.bond||0))||((x.born||0)-(y.born||0)));
+  const keep=new Set([...rank(fish).slice(0,needF),...rank(crit).slice(0,needC)].map(f=>f.uid));
+  const card=f=>'<button class="md-c'+(keep.has(f.uid)?' on':'')+'" data-u="'+f.uid+'"><span class="md-pv"></span><b>'+esc(f.name)+'</b><i>Stays ♥</i></button>';
+  const bg=document.createElement('div');bg.className='modal-bg';
+  bg.innerHTML='<div class="modal md-box"><h3>🌊 MOVING DAY</h3>'
+    +'<div class="cl-note">The tank is getting roomier! A '+TANK_SIZES[S.tankSize||0].name.toLowerCase()+' tank now has room for <b>'+cap+' fish</b>'+(crit.length?' and <b>'+CRIT_CAP+' critters</b>':'')+'. Pick who stays — the others move to the big lake, leave you a little gift, and will visit sometimes.</div>'
+    +(fish.length>cap?'<div class="md-h"><span>🐟 Fish</span><small id="md-nf"></small></div><div class="md-g">'+fish.map(card).join('')+'</div>':'')
+    +(crit.length>CRIT_CAP?'<div class="md-h"><span>🦐 Critters</span><small id="md-nc"></small></div><div class="md-g">'+crit.map(card).join('')+'</div>':'')
+    +'<button class="btn" id="md-go" style="width:100%">👋 Say goodbye to the others</button></div>';
+  document.body.appendChild(bg);
+  bg.querySelectorAll('.md-c').forEach(b=>{const f=S.fish.find(x=>x.uid===+b.dataset.u);if(f)b.querySelector('.md-pv').appendChild(lakePv(f,76,46,2));});
+  const nF=()=>fish.filter(f=>keep.has(f.uid)).length,nC=()=>crit.filter(f=>keep.has(f.uid)).length;
+  const upd=()=>{
+    const a=bg.querySelector('#md-nf');if(a)a.textContent=nF()+' / '+needF+' staying';
+    const c=bg.querySelector('#md-nc');if(c)c.textContent=nC()+' / '+needC+' staying';
+    const go=bg.querySelector('#md-go');const ok=nF()===needF&&(crit.length<=CRIT_CAP||nC()===needC);go.disabled=!ok;
+    go.textContent=ok?'👋 Say goodbye to the others':'Pick '+(needF-nF()>0?needF-nF()+' more fish':needF-nF()<0?(nF()-needF)+' fewer fish':(needC-nC()>0?needC-nC()+' more critters':(nC()-needC)+' fewer critters'));
+  };
+  bg.querySelectorAll('.md-c').forEach(b=>b.addEventListener('click',()=>{
+    const u=+b.dataset.u;const f=S.fish.find(x=>x.uid===u);if(!f)return;
+    if(keep.has(u))keep.delete(u);
+    else{if(f.isCreature?nC()>=needC:nF()>=needF){toast(f.isCreature?'Room for '+needC+' critters — tap one to swap':'Room for '+needF+' fish — tap one to swap','warn');return;}keep.add(u);}
+    b.classList.toggle('on',keep.has(u));sfx('tap');upd();
+  }));
+  upd();
+  bg.querySelector('#md-go').addEventListener('click',()=>{
+    const leaving=S.fish.filter(f=>!keep.has(f.uid)&&(f.isCreature?crit.length>CRIT_CAP:true));
+    snapTank('Moving day — everyone together one last time','📷');
+    const es=leaving.map(lakeEntry);const gift=toLake(leaving);bg.remove();sfx('happy');
+    const b2=document.createElement('div');b2.className='modal-bg';
+    b2.innerHTML='<div class="modal md-box"><h3>👋 SEE YOU, FRIENDS!</h3><div class="md-bye"></div>'
+      +'<div class="mnote">'+es.length+' friends moved to the big lake · 🪙 +'+gift+' in parting gifts<br>A photo of everyone together is in 📷 Album, and their pictures are in 🌊 Lake.</div><button class="btn" id="md-ok" style="width:100%">Bye bye ♥</button></div>';
+    document.body.appendChild(b2);
+    const box=b2.querySelector('.md-bye');
+    es.forEach(e=>{const r=document.createElement('div');r.className='md-r';const p=document.createElement('span');p.className='md-pv';p.appendChild(lakePv(e,56,34,1));r.appendChild(p);
+      const t=document.createElement('div');t.innerHTML='<b>'+esc(e.name)+'</b> “'+esc(pick(BYE))+'”';r.appendChild(t);box.appendChild(r);});
+    b2.querySelector('#md-ok').addEventListener('click',()=>{b2.remove();if(then)then();});
+  });
+}
+// album page
+function lakeHTML(){
+  const L=(S.lake||[]).slice().reverse();
+  return'<div class="al-h"><span>🌊 Friends in the lake</span><small>'+L.length+'</small></div>'
+    +(L.length?'<div class="lk-grid">'+L.map((e,i)=>{const def=(e.cr?CREATURES_DEF:FISH_DEF).find(d=>d.id===e.id)||{};return'<div class="lk-c" data-i="'+i+'"><span class="md-pv"></span><b>'+esc(e.name)+'</b><small>'+(e.shiny?'✨ ':'')+(def.name||'')+'<br>moved '+new Date(e.left+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</small></div>';}).join('')+'</div>'
+      :'<div class="refresh-note">Friends who move to the big lake are remembered here.</div>');
+}
+function lakeWire(el){const L=(S.lake||[]).slice().reverse();el.querySelectorAll('.lk-c').forEach(c=>{const e=L[+c.dataset.i];if(e)c.querySelector('.md-pv').appendChild(lakePv(e,80,48,2));});}
+// a lake friend swims back by now and then
+EVENTS[1].push({id:'lakevisit',w:1.4,when:()=>!isNightNow()&&(S.lake||[]).length>0,diary:'An old friend swam over from the lake to say hi.',
+  start:e=>{e.who=pick(S.lake);e.dir=Math.random()<0.5?1:-1;e.yf=0.28+Math.random()*0.3;e.dur=17000;},
+  back:(ctx,W,H,t,e)=>{
+    const now=e.paused?e.pauseAt:Date.now();const k=(now-e.t0)/e.dur;if(k>1)return false;
+    const w=e.who,kind=w.cr?'c':w.stage==='baby'?'b':'f';const nf=kind==='c'?FRAMES_CRIT:FRAMES_FISH;
+    let img=artImg(kind,w.id,Math.floor(t*6)%nf,'happy');if(w.shiny)img=shinyOf(img,w.id);
+    const span=W+img.width*2;let x=e.dir>0?-img.width+k*span:W-k*span;const y=e.yf*H+Math.sin(t*1.6)*6;
+    x=Math.round(x/2)*2;const yy=Math.round(y/2)*2;
+    ctx.save();ctx.globalAlpha=0.95;if(e.dir>0){ctx.translate(x+img.width,yy);ctx.scale(-1,1);}else ctx.translate(x,yy);ctx.drawImage(img,0,0);ctx.restore();
+    ctx.save();ctx.font='15px VT323, monospace';const tag=w.name+' ~ from the lake';const tw=Math.ceil(ctx.measureText(tag).width)+12;
+    const bx=Math.round(Math.min(W-tw-4,Math.max(4,x+img.width/2-tw/2))/2)*2,by=Math.max(2,yy-22);
+    ctx.globalAlpha=0.9;ctx.fillStyle='#ffffff';ctx.fillRect(bx,by,tw,18);ctx.fillStyle=PALC('#7fd6e6');ctx.fillRect(bx,by+18,tw,2);
+    ctx.fillStyle=PALC('#4b3a5e');ctx.fillText(tag,bx+6,by+14);ctx.restore();
+    e.box={x0:x-6,x1:x+img.width+6,y0:by,y1:yy+img.height+6};
+  },
+  tap:(px,py,W,H,e)=>{
+    const b=e.box;if(!b||e.paused||px<b.x0||px>b.x1||py<b.y0||py>b.y1)return false;
+    e.paused=true;e.pauseAt=Date.now();const w=e.who;
+    const ph=snapTank(w.name+' visited from the lake','🌊');flashTank();coin(5);
+    surpriseCard({photo:ph,icon:'🌊',title:w.name+' came to visit!',
+      text:pick(['The lake is huge, it says — but it missed you.','It brought you a shiny pebble from the lake.','It wanted to see the tank one more time.','It says everyone in the lake is doing great.'])+'<br><small>🪙 +5</small>',
+      buttons:[{id:'sp-ok',label:'♥ Hi again!',fn:()=>{e.t0+=Date.now()-e.pauseAt;e.paused=false;}}]});
+    return true;
+  }});
 
 // change the colour scheme while playing
 function applyUIPal(id){const was=curTheme();UIPAL.set(id);_bgCache.key='';_petBg=null;_stripSig='';renderStrip();drawTank();if(petUid!=null)renderPet(true);if(SND.music&&curTheme()!==was)startBGM();syncThemeColor();}
