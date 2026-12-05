@@ -4337,21 +4337,30 @@ function drawPlantShape(ctx,p,t,baseY,sc,h,cx){
   }
 }
 
-// v4.2: plants and decorations sit a little "behind the water" so the fish stand out:
-// colours lose about a third of their strength, lean toward the water colour, and dark outlines soften.
+// v4.2: plants and decorations sit a little "behind the water" so the fish stand out.
+// v4.3: keep more of their colour, and light them like the tank: the top catches the light from the
+// surface (a little brighter, toward the pale top water), the bottom sinks into the deeper water colour.
 // Only in the tank — the shop, the book and photos of single items keep their full colours.
-const HAZE={desat:0.34,water:0.2,line:0.16,loud:0.14};
-function hazeWater(){const w=(window.__WATER||ORIG_WATER);return hexRgb(w[2][1]);}
+const HAZE={desat:0.12,loud:0.08,line:0.12,top:0.2,deep:0.14};
+function hazeWater(){const w=(window.__WATER||ORIG_WATER);return[hexRgb(w[0][1]),hexRgb(w[w.length-1][1])];}
 function hazePixels(cx,w,h){
-  const im=cx.getImageData(0,0,w,h),d=im.data,W=hazeWater();
-  for(let i=0;i<d.length;i+=4){
-    if(!d[i+3])continue;
-    let r=d[i],g=d[i+1],b=d[i+2];const L=r*.3+g*.59+b*.11;
-    const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-    const ds=HAZE.desat+(mx-mn>130?HAZE.loud:0);// the loudest colours are pressed down a bit more
-    r+=(L-r)*ds;g+=(L-g)*ds;b+=(L-b)*ds;
-    const k=HAZE.water+(L<105?HAZE.line:0);// dark outlines melt toward the water more
-    d[i]=r+(W[0]-r)*k;d[i+1]=g+(W[1]-g)*k;d[i+2]=b+(W[2]-b)*k;
+  const im=cx.getImageData(0,0,w,h),d=im.data,[TOP,DEEP]=hazeWater();
+  let y0=h,y1=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){if(y<y0)y0=y;y1=y;break;}
+  const span=Math.max(1,y1-y0);
+  for(let y=0;y<h;y++){
+    const ky=Math.min(1,Math.max(0,(y-y0)/span));// 0 at the top of the piece, 1 at its base
+    const kt=HAZE.top*(1-ky)*(1-ky),kd=HAZE.deep*(0.35+0.65*ky);
+    for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;if(!d[i+3])continue;
+      let r=d[i],g=d[i+1],b=d[i+2];const L=r*.3+g*.59+b*.11;
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      const ds=HAZE.desat+(mx-mn>130?HAZE.loud:0);
+      r+=(L-r)*ds;g+=(L-g)*ds;b+=(L-b)*ds;
+      const k=kd+(L<105?HAZE.line:0);// the water around it, a little more on dark outlines
+      r+=(DEEP[0]-r)*k;g+=(DEEP[1]-g)*k;b+=(DEEP[2]-b)*k;
+      r+=(TOP[0]-r)*kt;g+=(TOP[1]-g)*kt;b+=(TOP[2]-b)*kt;// light from the surface
+      d[i]=r;d[i+1]=g;d[i+2]=b;
+    }
   }
   cx.putImageData(im,0,0);
 }
