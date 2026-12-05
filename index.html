@@ -4337,6 +4337,32 @@ function drawPlantShape(ctx,p,t,baseY,sc,h,cx){
   }
 }
 
+// v4.2: plants and decorations sit a little "behind the water" so the fish stand out:
+// colours lose about a third of their strength, lean toward the water colour, and dark outlines soften.
+// Only in the tank — the shop, the book and photos of single items keep their full colours.
+const HAZE={desat:0.34,water:0.2,line:0.16,loud:0.14};
+function hazeWater(){const w=(window.__WATER||ORIG_WATER);return hexRgb(w[2][1]);}
+function hazePixels(cx,w,h){
+  const im=cx.getImageData(0,0,w,h),d=im.data,W=hazeWater();
+  for(let i=0;i<d.length;i+=4){
+    if(!d[i+3])continue;
+    let r=d[i],g=d[i+1],b=d[i+2];const L=r*.3+g*.59+b*.11;
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    const ds=HAZE.desat+(mx-mn>130?HAZE.loud:0);// the loudest colours are pressed down a bit more
+    r+=(L-r)*ds;g+=(L-g)*ds;b+=(L-b)*ds;
+    const k=HAZE.water+(L<105?HAZE.line:0);// dark outlines melt toward the water more
+    d[i]=r+(W[0]-r)*k;d[i+1]=g+(W[1]-g)*k;d[i+2]=b+(W[2]-b)*k;
+  }
+  cx.putImageData(im,0,0);
+}
+const _hazed=new WeakMap();
+function hazed(img){
+  const key=window.__WATER_ID||'';let c=_hazed.get(img);
+  if(c&&c._k===key)return c;
+  c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(img,0,0);hazePixels(x,c.width,c.height);c._k=key;_hazed.set(img,c);return c;
+}
+
 // Tank wrapper: depth scales height a little (back shorter, front taller); x is stored as a 0–1 fraction.
 // Each plant is cached as an image and only redrawn when its (slow) sway moves to the next of 20 steps
 // or it grows — so 20 plants cost about what 1 used to.
@@ -4352,7 +4378,7 @@ function drawPlant(ctx,p,t,W,H,baseY){
   const TAU=Math.PI*2;
   const phase=(((t*0.8+(p.swayOff||0))%TAU)+TAU)%TAU;
   const bucket=form.type==='ball'?0:Math.floor(phase/TAU*SWAY_STEPS);
-  const key=bucket+'|'+Math.round(h/sc)+'|'+depth;
+  const key=bucket+'|'+Math.round(h/sc)+'|'+depth+'|'+(window.__WATER_ID||'');
   const pw=form.type==='ball'?60:Math.ceil((ph*2.4+48)/(sc*2))*sc*2;
   const padB=sc*2,chH=Math.ceil((ph+36)/sc)*sc+padB;
   let c=_plantImg.get(p);
@@ -4361,7 +4387,7 @@ function drawPlant(ctx,p,t,W,H,baseY){
     const cx2=c.getContext('2d',{willReadFrequently:true});cx2.clearRect(0,0,pw,chH);
     const tb=((bucket+0.5)/SWAY_STEPS*TAU-(p.swayOff||0))/0.8;// time that reproduces this sway step
     drawPlantShape(cx2,p,tb,chH-padB,sc,h,pw/2);
-    outlinePixels(cx2,pw,chH,sc);
+    outlinePixels(cx2,pw,chH,sc);hazePixels(cx2,pw,chH);
     c._key=key;
   }
   const gx=Math.round(p.x*W/sc)*sc,gy=Math.round(baseY/sc)*sc;
@@ -4641,7 +4667,7 @@ function drawTank(){
         } else {
           const d=item.data;
           const sc=ART_SC;
-          const img=decoImg(d.id,sc);
+          const img=hazed(decoImg(d.id,sc));
           const cx=Math.round(d.x*W/2)*2;
           const ox=cx-Math.round(img.width/4)*2;
           ctx.save();
